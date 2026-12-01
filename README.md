@@ -31,14 +31,14 @@ Settings page.
 ## Assistant tools
 
 The hub's assistant (e.g. the voice app) can read out the guest WiFi through one read-only
-tool, offered in every mode (guest, dashboard and owner). The hub only offers it when `wifi` is
+tool, offered to both roles (guest and admin). The hub only offers it when `wifi` is
 in its `assistant_apps` setting (Settings > Location > Assistant).
 
 | Tool | Params | Answers |
 |---|---|---|
 | `wifi_info` | none | The name and password of the network shown to everyone (or each of them, under `networks`), and that it's also on the WiFi page with a QR code. An open network's password reads "none, it's an open network" |
 
-Only networks whose audience is **Everyone** are ever part of the answer, in every mode, owner
+Only networks whose audience is **Everyone** are ever part of the answer, for admins
 too: admins-only networks (and their passwords) stay on the signed-in page. With no network for
 everyone, the tool fails with a short sentence the assistant can say.
 ## Container (hub API 2)
