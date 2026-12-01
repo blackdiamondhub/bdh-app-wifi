@@ -444,7 +444,7 @@ class WifiNetworksPageTests(TestCase):
 
     def setUp(self):
         self.url = reverse("wifi_networks")
-        self.admin = User.objects.create_user("owner", password="x", is_staff=True)
+        self.admin = User.objects.create_user("admin", password="x", is_staff=True)
 
     def _post(self, **data):
         self.client.force_login(self.admin)
@@ -571,7 +571,7 @@ class WifiAssistantToolTests(TestCase):
     def setUp(self):
         LegacyImport.objects.create()
         Network.objects.create(ssid="Lodge Guest", password="guestpass1", audience="guests", order=0)
-        Network.objects.create(ssid="Lodge Owner", password="ownersecret9", audience="admins", order=1)
+        Network.objects.create(ssid="Lodge Staff", password="staffsecret9", audience="admins", order=1)
         Network.objects.create(ssid="Lodge IoT", password="iotsecret77", audience="admins", order=2)
 
     def run_tool(self, mode="guest"):
@@ -605,7 +605,7 @@ class WifiAssistantToolTests(TestCase):
                 self.assertEqual([(n["network"], n["password"]) for n in result["networks"]],
                                  [("Lodge Guest", "guestpass1"), ("Lodge Guest 5G", "none, it's an open network")])
                 text = json.dumps(result)
-                for secret in ("Lodge Owner", "ownersecret9", "Lodge IoT", "iotsecret77"):
+                for secret in ("Lodge Staff", "staffsecret9", "Lodge IoT", "iotsecret77"):
                     self.assertNotIn(secret, text)
 
     def test_no_guest_network(self):
