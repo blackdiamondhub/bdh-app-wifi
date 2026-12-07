@@ -26,6 +26,7 @@
   .wifi-hint { opacity: .65; margin: 0; text-align: center; font-size: clamp(1rem, 2.4vh, 1.3rem); }
   .wifi-networks { display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem; width: 100%; }
   .wifi-card {
+    max-width: 100%;
     background: linear-gradient(160deg, rgba(255,255,255,.13), rgba(255,255,255,.04));
     border: 1px solid rgba(255,255,255,.12);
     border-radius: 24px;
@@ -40,6 +41,7 @@
   img.qr-code {
     display: block;
     width: clamp(220px, var(--qr-size, 46vh), 520px);
+    max-width: 100%;
     height: auto;
     margin: 0 auto;
     border-radius: 18px;
@@ -55,9 +57,9 @@
     background: rgba(255,255,255,.06);
     color: rgba(255,255,255,.8);
     font-size: clamp(1rem, 2.2vh, 1.2rem);
-    font-weight: 500;
+    font-weight: 600;
   }
-  .wifi-tab[aria-selected="true"] { background: #3cc8b4; border-color: #3cc8b4; color: #06231f; font-weight: 600; }
+  .wifi-tab[aria-selected="true"] { background: #3cc8b4; border-color: #3cc8b4; color: #06231f; }
   .wifi-tab:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .wifi-password { margin: 1.1rem 0 0; font-size: clamp(1rem, 2.2vh, 1.25rem); color: rgba(255,255,255,.75); }
   .wifi-password strong {
