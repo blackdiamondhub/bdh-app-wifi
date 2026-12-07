@@ -100,7 +100,7 @@ class WifiQRGenerationTests(TestCase):
         self.assertEqual(ssids(), ["Guest"])
         user.is_staff = True
         user.save()
-        self.assertEqual(ssids(), ["Private"])
+        self.assertEqual(ssids(), ["Guest", "Private"])
 
     def test_qr_embeds_monogram(self):
         self.assertIn('class="qr-logo"', qr_svg("WIFI:S:x;T:WPA;P:y;;"))
@@ -179,69 +179,30 @@ class WifiQRPageSeleniumTests(StaticLiveServerTestCase):
     #         msg=f"Container is not centered vertically. Expected y ~{expected_y}, got {container_rect['y']}"
     #     )        
         
-    def test_wifi_page_no_auth_qr_codes(self):
-        """Verify that no QR codes for authenticated networks are displayed for unauthenticated users."""
-        self.driver.get(f'{self.live_server_url}/wifi/')
-        # Wait for QR code images to load
+    def _every_network(self):
+        """Decode each network's QR as shown: click through the tabs, if any."""
         WebDriverWait(self.driver, 20).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "img.qr-code"))
-        )
-        # Find all QR code images.
-        qr_images = self.driver.find_elements(By.CSS_SELECTOR, "img.qr-code")
-        self.assertGreater(len(qr_images), 0, "No QR code images found on the page")
-        
-        # Define the expected auth QR texts that should NOT be present.
-        auth_qr_texts = {
-            f"WIFI:S:TestNetworkAuth;T:WPA;P:testpass1233;;",
-            f"WIFI:S:TestNetworkAuth2;T:WPA;P:testpass1234;;"
-        }
-        
-        # Iterate through each found QR code image.
-        for img in qr_images:
-            decoded_text = _decode_element(img)
-            
-            # Ensure no auth network QR data is present.
-            self.assertNotIn(
-                decoded_text,
-                auth_qr_texts,
-                f"Auth QR code '{decoded_text}' should not be displayed for non-authenticated users"
-            )
-        
-    def test_wifi_page_public_qr_code(self):
-        """Verify that the public QR code is displayed correctly."""
+            EC.visibility_of_element_located((By.CSS_SELECTOR, "img.qr-code")))
+        tabs = self.driver.find_elements(By.CSS_SELECTOR, '[role="tab"]')
+        if not tabs:
+            return [_decode_element(img) for img in self.driver.find_elements(By.CSS_SELECTOR, "img.qr-code")]
+        texts = []
+        for tab in tabs:
+            tab.click()
+            self.assertEqual(tab.get_attribute("aria-selected"), "true")
+            shown = [i for i in self.driver.find_elements(By.CSS_SELECTOR, "img.qr-code") if i.is_displayed()]
+            self.assertEqual(len(shown), 1, "exactly one network is shown at a time")
+            texts.append(_decode_element(shown[0]))
+        return texts
+
+    def test_guest_sees_everyone_networks_in_tabs(self):
+        """A guest gets one tab per Everyone network and never an admins-only one."""
         self.driver.get(f'{self.live_server_url}/wifi/')
-        
-        # Wait for QR code images to load
-        WebDriverWait(self.driver, 20).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "img.qr-code"))
-        )
-        # Verify that at least one QR code image is present.
-        qr_images = self.driver.find_elements(By.CSS_SELECTOR, "img.qr-code")
-        self.assertGreater(len(qr_images), 0, "No QR code images found on the page")
-        
-        # Optionally, assert that each found image has valid dimensions and correct QR data.
-        expected_qr_texts = {
-            f"WIFI:S:TestNetwork;T:WPA;P:testpass123;;",
-            f"WIFI:S:TestNetwork2;T:WPA;P:testpass1232;;"
-        }
-        found_qr_texts = set()
+        self.assertEqual(self._every_network(), [
+            "WIFI:S:TestNetwork;T:WPA;P:testpass123;;",
+            "WIFI:S:TestNetwork2;T:WPA;P:testpass1232;;",
+        ])
 
-        for img in qr_images:
-            # Ensure the image has non-zero width.
-            width = img.size.get("width", 0)
-            self.assertGreater(width, 0, f"Image width should be > 0 but got {width}")
-
-            decoded_text = _decode_element(img)
-            self.assertIn(
-                decoded_text,
-                expected_qr_texts,
-                f"Decoded QR text '{decoded_text}' not one of the expected values."
-            )
-            found_qr_texts.add(decoded_text)
-
-        # Verify that we found all expected QR codes.
-        self.assertEqual(found_qr_texts, expected_qr_texts, "Not all expected QR codes were found.")
-        
     def test_wifi_page_login_redirects_back_to_wifi(self):
         """
         Test that after logging in, the user is redirected back to the wifi page.
@@ -278,85 +239,19 @@ class WifiQRPageSeleniumTests(StaticLiveServerTestCase):
 
         self.assertIn("/wifi/", self.driver.current_url)
         
-    def test_wifi_page_no_public_qr_codes(self):
-        """
-        Log in a test user and verify that none of the public QR codes are present.
-        """
-       
+    def test_admin_sees_every_network_everyone_first(self):
         self.driver.get(f"{self.live_server_url}/wifi/")
-        
-        # Log in using shared helper
         login_from_page(self.driver, self.live_server_url)
-        
-        # Wait for redirect back to wifi page and QR codes to load
+        WebDriverWait(self.driver, 20).until(EC.url_contains("/wifi/"))
         WebDriverWait(self.driver, 20).until(
-            EC.url_contains("/wifi/")
-        )
-        WebDriverWait(self.driver, 20).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "img.qr-code"))
-        )
-    
-        qr_images = self.driver.find_elements(By.CSS_SELECTOR, "img.qr-code")
-        self.assertGreater(len(qr_images), 0, "No QR code images found on the page")
-        
-        # Define the expected public QR texts that should NOT be present after login.
-        public_qr_texts = {
-            f"WIFI:S:TestNetwork;T:WPA;P:testpass123;;",
-            f"WIFI:S:TestNetwork2;T:WPA;P:testpass1232;;"
-        }
-        
-        for img in qr_images:
-            decoded_text = _decode_element(img)
+            EC.presence_of_element_located((By.CSS_SELECTOR, '[role="tab"]')))
+        self.assertEqual(self._every_network(), [
+            "WIFI:S:TestNetwork;T:WPA;P:testpass123;;",
+            "WIFI:S:TestNetwork2;T:WPA;P:testpass1232;;",
+            "WIFI:S:TestNetworkAuth;T:WPA;P:testpass1233;;",
+            "WIFI:S:TestNetworkAuth2;T:WPA;P:testpass1234;;",
+        ])
 
-            # Ensure that the decoded text is not one of the public QR codes.
-            self.assertNotIn(
-                decoded_text,
-                public_qr_texts,
-                f"Public QR code '{decoded_text}' should not be displayed for authenticated users"
-            )        
-        
-    
-    def test_wifi_page_auth_qr_codes(self):
-        """
-        Log in a test user and verify that the auth QR codes are present.
-        """
-        
-        self.driver.get(f"{self.live_server_url}/wifi/")
-        
-        # Log in using shared helper
-        login_from_page(self.driver, self.live_server_url)
-        
-        # Wait for redirect back to wifi page
-        WebDriverWait(self.driver, 20).until(
-            EC.url_contains("/wifi/")
-        )
-        
-        # Wait for QR code images to load
-        WebDriverWait(self.driver, 20).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "img.qr-code"))
-        )
-        
-        qr_images = self.driver.find_elements(By.CSS_SELECTOR, "img.qr-code")
-        self.assertGreater(len(qr_images), 0, "No QR code images found on the page")
-        
-        # Expected auth QR texts based on overridden settings.
-        expected_auth_qr_texts = {
-            f"WIFI:S:TestNetworkAuth;T:WPA;P:testpass1233;;",
-            f"WIFI:S:TestNetworkAuth2;T:WPA;P:testpass1234;;"
-        }
-        found_auth_qr_texts = set()
-        
-        for img in qr_images:
-            decoded_text = _decode_element(img)
-            
-            if decoded_text in expected_auth_qr_texts:
-                found_auth_qr_texts.add(decoded_text)
-        
-        self.assertEqual(
-            found_auth_qr_texts,
-            expected_auth_qr_texts,
-            "Not all expected auth QR codes were found on the logged in page."
-        )
 
 class WifiSettingsTests(TestCase):
     @mock.patch.dict(os.environ, {
@@ -511,7 +406,7 @@ class WifiNetworksPageTests(TestCase):
         self.assertEqual(codes, [("Lodge Open", ""), ("Lodge Guest", "s3cret123")])
         self.client.force_login(self.admin)
         codes = [c["ssid"] for c in self.client.get(reverse("wifi_qr")).context["qr_codes"]]
-        self.assertEqual(codes, ["Lodge Staff"])
+        self.assertEqual(codes, ["Lodge Open", "Lodge Guest", "Lodge Staff"])
 
     @mock.patch.dict(os.environ, {
         "BDH_WIFI_SSID_1": "Lodge Guest", "BDH_WIFI_PASSWORD_1": "s3cret",
@@ -543,6 +438,59 @@ class WifiNetworksPageTests(TestCase):
 
         self.assertEqual(tuple(spec.settings), ())
         self.assertEqual([(p.title, p.url_name) for p in spec.settings_pages], [("WiFi networks", "wifi_networks")])
+
+
+class WifiTabsTests(TestCase):
+    """Admins see every network, Everyone first; one tab per network shown."""
+
+    def setUp(self):
+        LegacyImport.objects.create()
+        self.admin = User.objects.create_user("admin", password="x", is_staff=True)
+
+    def _ssids(self, page):
+        return [c["ssid"] for c in page.context["qr_codes"]]
+
+    def test_admin_sees_everyone_first_then_admins_only(self):
+        Network.objects.create(ssid="Lodge Staff", password="staffstaff", audience="admins", order=0)
+        Network.objects.create(ssid="Lodge Guest", password="guestguest", order=2)
+        Network.objects.create(ssid="Lodge IoT", password="iotiotiot", audience="admins", order=1)
+        Network.objects.create(ssid="Lodge Open", order=3)
+        self.client.force_login(self.admin)
+        self.assertEqual(self._ssids(self.client.get(reverse("wifi_qr"))),
+                         ["Lodge Guest", "Lodge Open", "Lodge Staff", "Lodge IoT"])
+
+    def test_same_network_in_both_audiences_shows_once(self):
+        Network.objects.create(ssid="bdl guest", password="guestguest", order=0)
+        Network.objects.create(ssid="bdl guest", password="guestguest", audience="admins", order=0)
+        Network.objects.create(ssid="bdl staff", password="staffstaff", audience="admins", order=1)
+        self.client.force_login(self.admin)
+        self.assertEqual(self._ssids(self.client.get(reverse("wifi_qr"))), ["bdl guest", "bdl staff"])
+
+    def test_guest_sees_only_everyone_networks(self):
+        Network.objects.create(ssid="Lodge Guest", password="guestguest")
+        Network.objects.create(ssid="Lodge Staff", password="staffstaff", audience="admins")
+        page = self.client.get(reverse("wifi_qr"))
+        self.assertEqual(self._ssids(page), ["Lodge Guest"])
+        self.assertNotContains(page, "staffstaff")
+
+    def test_one_network_has_no_tab_bar(self):
+        Network.objects.create(ssid="Lodge Guest", password="guestguest")
+        page = self.client.get(reverse("wifi_qr"))
+        self.assertNotContains(page, 'role="tab')
+        self.assertContains(page, 'class="qr-code"', count=1)
+
+    def test_one_tab_per_network_first_selected(self):
+        Network.objects.create(ssid="Lodge Guest", password="guestguest", order=0)
+        Network.objects.create(ssid="Lodge Open", order=1)
+        page = self.client.get(reverse("wifi_qr"))
+        html = page.content.decode("utf-8")
+        self.assertContains(page, 'role="tablist"', count=1)
+        self.assertContains(page, 'role="tab"', count=2)
+        self.assertContains(page, 'role="tabpanel"', count=2)
+        self.assertRegex(html, r'id="wifi-tab-1"[^>]*aria-selected="true"[^>]*>Lodge Guest<')
+        self.assertRegex(html, r'id="wifi-tab-2"[^>]*aria-selected="false"[^>]*>Lodge Open<')
+        self.assertRegex(html, r'id="wifi-panel-1"[^>]*aria-labelledby="wifi-tab-1">')
+        self.assertRegex(html, r'id="wifi-panel-2"[^>]*aria-labelledby="wifi-tab-2" hidden>')
 
 
 class HubFrameLayoutTests(TestCase):

@@ -6,7 +6,9 @@ lodge network by scanning. Installed into the hub through the
 [bdh-sdk](https://github.com/blackdiamondhub/bdh-sdk)).
 
 Page: `/wifi/` (URL name `wifi_qr`). Each network is shown either to everyone
-or only to signed-in admins (staff); admins see the admins-only ones.
+or only to signed-in admins (staff). Guests see the networks for everyone; admins see
+those first, then the admins-only ones. A network stored for both (same name and
+password) shows once. With more than one network the page has a tab per network.
 
 Each network gets a site-branded SVG QR code from `bdh_sdk.qr.qr_svg`: error
 correction level H with the site's monogram over the centre. Special characters

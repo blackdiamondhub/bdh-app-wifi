@@ -57,11 +57,14 @@ def _import_legacy():
 def _networks(admin):
     """(ssid, password) for each network the viewer may see.
 
-    Admins see the admins-only networks; everyone else the ones for everyone.
+    Everyone sees the networks for everyone; admins also see the admins-only
+    ones, after those. A network stored for both shows once.
     """
     _import_legacy()
-    audience = ADMINS if admin else GUESTS
-    return [(n.ssid, n.password) for n in Network.objects.filter(audience=audience)]
+    nets = list(Network.objects.filter(audience=GUESTS))
+    if admin:
+        nets += Network.objects.filter(audience=ADMINS)
+    return list(dict.fromkeys((n.ssid, n.password) for n in nets))
 
 
 def wifi_qr(request):
@@ -79,7 +82,7 @@ def wifi_qr(request):
             "password": password,
         })
 
-    return render(request, "wifi/wifi_qr.html", {"qr_codes": qr_codes})
+    return render(request, "wifi/wifi_qr.html", {"qr_codes": qr_codes, "tabbed": len(qr_codes) > 1})
 
 
 def _admin_only(view):
