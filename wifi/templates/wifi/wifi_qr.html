@@ -26,6 +26,7 @@
   .wifi-hint { opacity: .65; margin: 0; text-align: center; font-size: clamp(1rem, 2.4vh, 1.3rem); }
   .wifi-networks { display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem; width: 100%; }
   .wifi-card {
+    max-width: 100%;
     background: linear-gradient(160deg, rgba(255,255,255,.13), rgba(255,255,255,.04));
     border: 1px solid rgba(255,255,255,.12);
     border-radius: 24px;
@@ -40,12 +41,26 @@
   img.qr-code {
     display: block;
     width: clamp(220px, var(--qr-size, 46vh), 520px);
+    max-width: 100%;
     height: auto;
     margin: 0 auto;
     border-radius: 18px;
     box-shadow: 0 12px 32px rgba(0,0,0,.45);
   }
-  .wifi-networks.many img.qr-code { --qr-size: 34vh; }
+  .wifi-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; max-width: 100%; }
+  .wifi-tab {
+    min-height: 48px;
+    min-width: 48px;
+    padding: .5rem 1.4rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.06);
+    color: rgba(255,255,255,.8);
+    font-size: clamp(1rem, 2.2vh, 1.2rem);
+    font-weight: 600;
+  }
+  .wifi-tab[aria-selected="true"] { background: #3cc8b4; border-color: #3cc8b4; color: #06231f; }
+  .wifi-tab:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .wifi-password { margin: 1.1rem 0 0; font-size: clamp(1rem, 2.2vh, 1.25rem); color: rgba(255,255,255,.75); }
   .wifi-password strong {
     display: inline-block;
@@ -77,9 +92,19 @@
     <p class="wifi-hint">Point your phone's camera at a code to join.</p>
   {% endif %}
 
-  <div class="wifi-networks{% if qr_codes|length > 1 %} many{% endif %}">
+  {% if tabbed %}
+    <div class="wifi-tabs" role="tablist" aria-label="WiFi networks">
+      {% for network in qr_codes %}
+        <button type="button" class="wifi-tab" role="tab" id="wifi-tab-{{ forloop.counter }}"
+                aria-controls="wifi-panel-{{ forloop.counter }}"
+                aria-selected="{{ forloop.first|yesno:'true,false' }}"{% if not forloop.first %} tabindex="-1"{% endif %}>{{ network.ssid }}</button>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="wifi-networks">
     {% for network in qr_codes %}
-      <div class="wifi-card">
+      <div class="wifi-card"{% if tabbed %} role="tabpanel" id="wifi-panel-{{ forloop.counter }}" aria-labelledby="wifi-tab-{{ forloop.counter }}"{% if not forloop.first %} hidden{% endif %}{% endif %}>
         <h2 class="wifi-ssid"><i class="fas fa-wifi" aria-hidden="true"></i>{{ network.ssid }}</h2>
         <img src="data:image/svg+xml;base64,{{ network.qr_image }}" class="qr-code" alt="QR code for {{ network.ssid }}">
         {% if network.password %}<p class="wifi-password">Password<strong>{{ network.password }}</strong></p>{% endif %}
@@ -89,6 +114,31 @@
     {% endfor %}
   </div>
 </div>
+
+<script>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.wifi-tab'));
+    function select(tab) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+    }
+    tabs.forEach(function (tab, i) {
+      tab.addEventListener('click', function () { select(tab); });
+      tab.addEventListener('keydown', function (e) {
+        var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        var next = tabs[(i + step + tabs.length) % tabs.length];
+        select(next);
+        next.focus();
+      });
+    });
+  })();
+</script>
 
 <svg class="wifi-mountains" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true">
   <path d="M0 200 L0 120 L120 70 L210 110 L330 40 L430 105 L520 75 L640 130 L760 55 L880 115 L980 80 L1090 125 L1200 90 L1200 200 Z" fill="#fff" fill-opacity=".04"/>
